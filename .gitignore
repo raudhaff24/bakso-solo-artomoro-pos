@@ -8,9 +8,9 @@ coverage/
 !.env.example
 
 # Database lokal (berisi data transaksi asli)
-data/*.sqlite
-data/*.sqlite-shm
-data/*.sqlite-wal
+**/data/*.sqlite
+**/data/*.sqlite-shm
+**/data/*.sqlite-wal
 *.db
 
 # Folder tool / editor
