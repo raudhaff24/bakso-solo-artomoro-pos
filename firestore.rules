@@ -1,0 +1,421 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'nursyamsialverazt@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isActiveStaff() {
+      return isAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status_akun == 'Aktif'
+      );
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidKedaiConfig(data) {
+      return data.keys().hasAll(['ownerUid', 'namaKedai', 'seededCatalog', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'namaKedai', 'seededCatalog', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerUid) &&
+        data.namaKedai is string && data.namaKedai.size() >= 2 && data.namaKedai.size() <= 100 &&
+        data.seededCatalog is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStaffAccess(data) {
+      return data.keys().hasAll(['accessId', 'email', 'nama', 'role', 'status_akun', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['accessId', 'email', 'nama', 'role', 'status_akun', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.accessId) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 150 &&
+        data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 80 &&
+        data.role in ['Pemilik', 'Karyawan'] &&
+        data.status_akun in ['Aktif', 'Nonaktif'] &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'nama', 'role', 'status_akun', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'nama', 'role', 'status_akun', 'accessId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 80 &&
+        data.role in ['Pemilik', 'Karyawan'] &&
+        data.status_akun in ['Aktif', 'Nonaktif'] &&
+        (!('accessId' in data) || (data.accessId is string && data.accessId.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data) {
+      return data.keys().hasAll(['email', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 150 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKategori(data) {
+      return data.keys().hasAll(['id_kategori', 'nama_kategori', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id_kategori', 'nama_kategori', 'createdAt', 'updatedAt']) &&
+        data.id_kategori is number && data.id_kategori > 0 &&
+        data.nama_kategori is string && data.nama_kategori.size() >= 1 && data.nama_kategori.size() <= 60 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMenu(data) {
+      return data.keys().hasAll(['id_menu', 'id_kategori', 'kategoriId', 'nama_menu', 'nama_kategori', 'harga', 'status_tersedia', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id_menu', 'id_kategori', 'kategoriId', 'nama_menu', 'nama_kategori', 'harga', 'status_tersedia', 'createdAt', 'updatedAt']) &&
+        data.id_menu is number && data.id_menu > 0 &&
+        data.id_kategori is number && data.id_kategori > 0 &&
+        isValidId(data.kategoriId) &&
+        data.nama_menu is string && data.nama_menu.size() >= 1 && data.nama_menu.size() <= 100 &&
+        data.nama_kategori is string && data.nama_kategori.size() >= 1 && data.nama_kategori.size() <= 60 &&
+        data.harga is number && data.harga > 0 &&
+        data.status_tersedia in ['Tersedia', 'Habis'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBahan(data) {
+      return data.keys().hasAll(['id_bahan', 'nama_bahan', 'satuan', 'stok_sisa', 'stok_minimum', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id_bahan', 'nama_bahan', 'satuan', 'stok_sisa', 'stok_minimum', 'createdAt', 'updatedAt']) &&
+        data.id_bahan is number && data.id_bahan > 0 &&
+        data.nama_bahan is string && data.nama_bahan.size() >= 1 && data.nama_bahan.size() <= 100 &&
+        data.satuan is string && data.satuan.size() >= 1 && data.satuan.size() <= 30 &&
+        data.stok_sisa is number && data.stok_sisa >= 0 &&
+        data.stok_minimum is number && data.stok_minimum >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLogStok(data) {
+      return data.keys().hasAll(['id_log', 'bahanId', 'id_bahan', 'nama_bahan', 'satuan', 'uid', 'nama_pencatat', 'tanggal_log', 'jenis_mutasi', 'jumlah_perubahan', 'keterangan']) &&
+        data.keys().hasOnly(['id_log', 'bahanId', 'id_bahan', 'nama_bahan', 'satuan', 'uid', 'nama_pencatat', 'tanggal_log', 'jenis_mutasi', 'jumlah_perubahan', 'keterangan']) &&
+        data.id_log is number && data.id_log > 0 &&
+        isValidId(data.bahanId) &&
+        data.id_bahan is number && data.id_bahan > 0 &&
+        data.nama_bahan is string && data.nama_bahan.size() >= 1 && data.nama_bahan.size() <= 100 &&
+        data.satuan is string && data.satuan.size() >= 1 && data.satuan.size() <= 30 &&
+        isValidId(data.uid) &&
+        data.nama_pencatat is string && data.nama_pencatat.size() >= 1 && data.nama_pencatat.size() <= 80 &&
+        data.tanggal_log is timestamp &&
+        data.jenis_mutasi in ['Masuk', 'Keluar'] &&
+        data.jumlah_perubahan is number && data.jumlah_perubahan > 0 &&
+        data.keterangan is string && data.keterangan.size() <= 240;
+    }
+
+    function isValidPesanan(data) {
+      return data.keys().hasAll([
+          'id_pesanan', 'uid', 'nama_pencatat', 'tanggal_pesanan', 'updated_at',
+          'nama_pelanggan', 'jenis_pesanan', 'catatan', 'total_bayar',
+          'uang_diterima', 'kembalian', 'metode_bayar', 'status_pesanan',
+          'status_dapur', 'is_updated', 'items'
+        ]) &&
+        data.keys().hasOnly([
+          'id_pesanan', 'uid', 'nama_pencatat', 'tanggal_pesanan', 'updated_at',
+          'nama_pelanggan', 'jenis_pesanan', 'catatan', 'total_bayar',
+          'uang_diterima', 'kembalian', 'metode_bayar', 'status_pesanan',
+          'status_dapur', 'is_updated', 'items'
+        ]) &&
+        data.id_pesanan is number && data.id_pesanan > 0 &&
+        isValidId(data.uid) &&
+        data.nama_pencatat is string && data.nama_pencatat.size() >= 1 && data.nama_pencatat.size() <= 80 &&
+        data.tanggal_pesanan is timestamp &&
+        data.updated_at is timestamp &&
+        data.nama_pelanggan is string && data.nama_pelanggan.size() >= 1 && data.nama_pelanggan.size() <= 100 &&
+        data.jenis_pesanan in ['Dine-In', 'Take-Away', 'Acara'] &&
+        data.catatan is string && data.catatan.size() <= 240 &&
+        data.total_bayar is number && data.total_bayar >= 0 &&
+        data.uang_diterima is number && data.uang_diterima >= 0 &&
+        data.kembalian is number && data.kembalian >= 0 &&
+        (data.metode_bayar == null || data.metode_bayar in ['Tunai', 'QRIS', 'Transfer']) &&
+        data.status_pesanan in ['Diproses', 'Lunas', 'Batal'] &&
+        data.status_dapur in ['Menunggu', 'Disajikan'] &&
+        data.is_updated is bool &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 30 &&
+        data.items[0] is map;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // Startup connectivity test probe
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+    }
+
+    // Kedai Configuration & First-Run Lock
+    match /kedai_meta/{configId} {
+      allow get: if isVerified() && configId == 'config';
+      allow create: if isVerified() && configId == 'config' &&
+        isValidKedaiConfig(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        !exists(/databases/$(database)/documents/kedai_meta/config) &&
+        existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        existsAfter(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isAdmin() && configId == 'config' &&
+        isValidKedaiConfig(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['namaKedai', 'seededCatalog', 'updatedAt']);
+    }
+
+    // Pemilik RBAC Markers
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidAdminMarker(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time && (
+          isBootstrappedAdmin() ||
+          (!exists(/databases/$(database)/documents/kedai_meta/config) &&
+            existsAfter(/databases/$(database)/documents/kedai_meta/config)) ||
+          (existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Pemilik')
+        );
+      allow update, delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Email Allowlist for Staff Onboarding (PII Protected)
+    match /staff_access/{accessId} {
+      allow get: if isValidId(accessId) && isVerified() &&
+        (isAdmin() || existing().email.lower() == request.auth.token.email.lower());
+      allow list: if isVerified() &&
+        (isAdmin() || existing().email == request.auth.token.email);
+      allow create: if isAdmin() && isValidId(accessId) &&
+        isValidStaffAccess(incoming()) &&
+        incoming().accessId == accessId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(accessId) &&
+        isValidStaffAccess(incoming()) &&
+        incoming().accessId == existing().accessId &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'nama', 'role', 'status_akun', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(accessId);
+    }
+
+    // Operational User Profiles (No PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().uid == request.auth.uid &&
+            incoming().status_akun == 'Aktif' && (
+              (isBootstrappedAdmin() && incoming().role == 'Pemilik') ||
+              (!exists(/databases/$(database)/documents/kedai_meta/config) &&
+                existsAfter(/databases/$(database)/documents/kedai_meta/config) &&
+                incoming().role == 'Pemilik') ||
+              ('accessId' in incoming() &&
+                isValidId(incoming().accessId) &&
+                exists(/databases/$(database)/documents/staff_access/$(incoming().accessId)) &&
+                get(/databases/$(database)/documents/staff_access/$(incoming().accessId)).data.email.lower() == request.auth.token.email.lower() &&
+                get(/databases/$(database)/documents/staff_access/$(incoming().accessId)).data.status_akun == 'Aktif' &&
+                incoming().role == get(/databases/$(database)/documents/staff_access/$(incoming().accessId)).data.role)
+            )
+          )
+        );
+      allow update: if isValidId(userId) && isVerified() &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'role', 'status_akun', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Isolated PII Subcollection (email)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow create, update: if isValidId(userId) && docId == 'info' &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidPrivateInfo(incoming()) &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Kategori Menu (Read: Staff, Write: Pemilik)
+    match /kategori_menu/{kategoriId} {
+      allow get: if isActiveStaff() && isValidId(kategoriId);
+      allow list: if isActiveStaff();
+      allow create: if isAdmin() && isValidId(kategoriId) &&
+        isValidKategori(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(kategoriId) &&
+        isValidKategori(incoming()) &&
+        incoming().id_kategori == existing().id_kategori &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['nama_kategori', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(kategoriId);
+    }
+
+    // Daftar Menu (Read: Staff, Write: Pemilik)
+    match /menu/{menuId} {
+      allow get: if isActiveStaff() && isValidId(menuId);
+      allow list: if isActiveStaff();
+      allow create: if isAdmin() && isValidId(menuId) &&
+        isValidMenu(incoming()) &&
+        exists(/databases/$(database)/documents/kategori_menu/$(incoming().kategoriId)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(menuId) &&
+        isValidMenu(incoming()) &&
+        exists(/databases/$(database)/documents/kategori_menu/$(incoming().kategoriId)) &&
+        incoming().id_menu == existing().id_menu &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'id_kategori', 'kategoriId', 'nama_menu', 'nama_kategori', 'harga', 'status_tersedia', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(menuId);
+    }
+
+    // Master Bahan Baku (Read & Write: Active Staff)
+    match /bahan_baku/{bahanId} {
+      allow get: if isActiveStaff() && isValidId(bahanId);
+      allow list: if isActiveStaff();
+      allow create: if isActiveStaff() && isValidId(bahanId) &&
+        isValidBahan(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isActiveStaff() && isValidId(bahanId) &&
+        isValidBahan(incoming()) &&
+        incoming().id_bahan == existing().id_bahan &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'nama_bahan', 'satuan', 'stok_sisa', 'stok_minimum', 'updatedAt'
+        ]);
+      allow delete: if isActiveStaff() && isValidId(bahanId);
+    }
+
+    // Audit Log Stok (Immutable for Staff, Restore-deletable by Pemilik)
+    match /log_stok/{logId} {
+      allow get: if isActiveStaff() && isValidId(logId);
+      allow list: if isActiveStaff();
+      allow create: if isActiveStaff() && isValidId(logId) &&
+        isValidLogStok(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().tanggal_log == request.time &&
+        exists(/databases/$(database)/documents/bahan_baku/$(incoming().bahanId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    // Pesanan, Antrean Dapur & Kasir POS (Terminal State Locking)
+    match /pesanan/{pesananId} {
+      allow get: if isActiveStaff() && isValidId(pesananId);
+      allow list: if isActiveStaff();
+      allow create: if isActiveStaff() && isValidId(pesananId) &&
+        isValidPesanan(incoming()) &&
+        incoming().tanggal_pesanan == request.time &&
+        incoming().updated_at == request.time && (
+          isAdmin() || (
+            incoming().uid == request.auth.uid &&
+            incoming().status_pesanan == 'Diproses' &&
+            incoming().status_dapur == 'Menunggu'
+          )
+        );
+      allow update: if isActiveStaff() && isValidId(pesananId) &&
+        isValidPesanan(incoming()) &&
+        incoming().id_pesanan == existing().id_pesanan &&
+        incoming().uid == existing().uid &&
+        incoming().tanggal_pesanan == existing().tanggal_pesanan &&
+        incoming().updated_at == request.time && (
+          isAdmin() || (
+            existing().status_pesanan == 'Diproses' && (
+              // Action: Edit Order Items / Info
+              (incoming().status_pesanan == 'Diproses' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'nama_pelanggan', 'jenis_pesanan', 'catatan', 'items', 'total_bayar', 'is_updated', 'updated_at'
+                ])) ||
+              // Action: Kitchen Status Update
+              (incoming().status_pesanan == 'Diproses' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status_dapur', 'is_updated', 'updated_at'
+                ])) ||
+              // Action: Cashier Payment Confirmation
+              (incoming().status_pesanan == 'Lunas' &&
+                incoming().metode_bayar in ['Tunai', 'QRIS', 'Transfer'] &&
+                incoming().uang_diterima >= incoming().total_bayar &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status_pesanan', 'metode_bayar', 'uang_diterima', 'kembalian', 'updated_at'
+                ])) ||
+              // Action: Cancel Order
+              (incoming().status_pesanan == 'Batal' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status_pesanan', 'updated_at'
+                ]))
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(pesananId);
+    }
+  }
+}

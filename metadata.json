@@ -1,0 +1,6 @@
+{
+  "name": "Kedai Bakso Solo Artomoro POS",
+  "description": "Sistem Informasi Pemesanan, Kasir (Point of Sales), dan Manajemen Stok pada Kedai Bakso Solo Artomoro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

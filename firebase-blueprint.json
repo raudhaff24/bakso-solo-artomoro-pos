@@ -1,0 +1,213 @@
+{
+  "entities": {
+    "KedaiConfig": {
+      "title": "KedaiConfig",
+      "description": "Konfigurasi utama kedai dan penguncian kepemilikan awal.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "namaKedai": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "seededCatalog": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "namaKedai", "seededCatalog", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Penanda hak akses Pemilik Usaha untuk validasi RBAC di aturan keamanan.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "StaffAccess": {
+      "title": "StaffAccess",
+      "description": "Daftar izin email Google karyawan/pemilik yang didaftarkan oleh Pemilik Usaha.",
+      "type": "object",
+      "properties": {
+        "accessId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 5, "maxLength": 150 },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["Pemilik", "Karyawan"] },
+        "status_akun": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["accessId", "email", "nama", "role", "status_akun", "createdBy", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil operasional pengguna tanpa PII (email dipisah ke subkoleksi private).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["Pemilik", "Karyawan"] },
+        "status_akun": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "accessId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "nama", "role", "status_akun", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Data PII pengguna (email) yang terisolasi.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 150 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "KategoriMenu": {
+      "title": "KategoriMenu",
+      "description": "Master kategori menu hidangan.",
+      "type": "object",
+      "properties": {
+        "id_kategori": { "type": "number" },
+        "nama_kategori": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id_kategori", "nama_kategori", "createdAt", "updatedAt"]
+    },
+    "Menu": {
+      "title": "Menu",
+      "description": "Daftar menu makanan dan minuman kedai.",
+      "type": "object",
+      "properties": {
+        "id_menu": { "type": "number" },
+        "id_kategori": { "type": "number" },
+        "kategoriId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_menu": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "nama_kategori": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "harga": { "type": "number" },
+        "status_tersedia": { "type": "string", "enum": ["Tersedia", "Habis"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id_menu", "id_kategori", "kategoriId", "nama_menu", "nama_kategori", "harga", "status_tersedia", "createdAt", "updatedAt"]
+    },
+    "BahanBaku": {
+      "title": "BahanBaku",
+      "description": "Master persediaan bahan baku dapur.",
+      "type": "object",
+      "properties": {
+        "id_bahan": { "type": "number" },
+        "nama_bahan": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "satuan": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "stok_sisa": { "type": "number" },
+        "stok_minimum": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id_bahan", "nama_bahan", "satuan", "stok_sisa", "stok_minimum", "createdAt", "updatedAt"]
+    },
+    "LogStok": {
+      "title": "LogStok",
+      "description": "Riwayat audit mutasi stok Masuk dan Keluar.",
+      "type": "object",
+      "properties": {
+        "id_log": { "type": "number" },
+        "bahanId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_bahan": { "type": "number" },
+        "nama_bahan": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "satuan": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_pencatat": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tanggal_log": { "type": "string", "format": "date-time" },
+        "jenis_mutasi": { "type": "string", "enum": ["Masuk", "Keluar"] },
+        "jumlah_perubahan": { "type": "number" },
+        "keterangan": { "type": "string", "maxLength": 240 }
+      },
+      "required": ["id_log", "bahanId", "id_bahan", "nama_bahan", "satuan", "uid", "nama_pencatat", "tanggal_log", "jenis_mutasi", "jumlah_perubahan", "keterangan"]
+    },
+    "Pesanan": {
+      "title": "Pesanan",
+      "description": "Transaksi pesanan pelanggan, status dapur, dan pembayaran kasir.",
+      "type": "object",
+      "properties": {
+        "id_pesanan": { "type": "number" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_pencatat": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tanggal_pesanan": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "nama_pelanggan": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "jenis_pesanan": { "type": "string", "enum": ["Dine-In", "Take-Away", "Acara"] },
+        "catatan": { "type": "string", "maxLength": 240 },
+        "total_bayar": { "type": "number" },
+        "uang_diterima": { "type": "number" },
+        "kembalian": { "type": "number" },
+        "metode_bayar": { "type": "string" },
+        "status_pesanan": { "type": "string", "enum": ["Diproses", "Lunas", "Batal"] },
+        "status_dapur": { "type": "string", "enum": ["Menunggu", "Disajikan"] },
+        "is_updated": { "type": "boolean" },
+        "items": { "type": "array" }
+      },
+      "required": [
+        "id_pesanan",
+        "uid",
+        "nama_pencatat",
+        "tanggal_pesanan",
+        "updated_at",
+        "nama_pelanggan",
+        "jenis_pesanan",
+        "catatan",
+        "total_bayar",
+        "uang_diterima",
+        "kembalian",
+        "status_pesanan",
+        "status_dapur",
+        "is_updated",
+        "items"
+      ]
+    }
+  },
+  "firestore": {
+    "/kedai_meta/{configId}": {
+      "schema": { "$ref": "#/entities/KedaiConfig" },
+      "description": "Dokumen konfigurasi tunggal kedai (config)."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Daftar UID Pemilik Usaha."
+    },
+    "/staff_access/{accessId}": {
+      "schema": { "$ref": "#/entities/StaffAccess" },
+      "description": "Daftar akses email Google staf yang disetujui Pemilik."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil operasional staf aktif."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Data PII email pengguna yang terisolasi."
+    },
+    "/kategori_menu/{kategoriId}": {
+      "schema": { "$ref": "#/entities/KategoriMenu" },
+      "description": "Master kategori menu hidangan."
+    },
+    "/menu/{menuId}": {
+      "schema": { "$ref": "#/entities/Menu" },
+      "description": "Master menu dan harga jual."
+    },
+    "/bahan_baku/{bahanId}": {
+      "schema": { "$ref": "#/entities/BahanBaku" },
+      "description": "Persediaan bahan baku kedai."
+    },
+    "/log_stok/{logId}": {
+      "schema": { "$ref": "#/entities/LogStok" },
+      "description": "Catatan audit mutasi stok bahan baku."
+    },
+    "/pesanan/{pesananId}": {
+      "schema": { "$ref": "#/entities/Pesanan" },
+      "description": "Dokumen pesanan aktif, dapur, dan transaksi kasir."
+    }
+  }
+}
